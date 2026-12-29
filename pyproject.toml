@@ -28,8 +28,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/Durgeshkeshri/orpheus-graph"
-Documentation = "https://github.com/Durgeshkeshri/orpheus-graph/tree/main/docs"
-Changelog = "https://github.com/Durgeshkeshri/orpheus-graph/blob/main/docs/changelog.md"
+Documentation = "https://github.com/Durgeshkeshri/orpheus-graph#readme"
 Issues = "https://github.com/Durgeshkeshri/orpheus-graph/issues"
 
 [project.optional-dependencies]

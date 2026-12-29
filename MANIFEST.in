@@ -1,7 +1,5 @@
-# The source archive ships the package, its docs, schemas and examples.
 include README.md LICENSE NOTICE
-recursive-include docs *.md
-recursive-include docs/schema *.json
+recursive-include schemas *.json
 recursive-include examples *.py *.md *.yaml *.json
 prune examples/04_voice_simulation/runs
 prune tests
