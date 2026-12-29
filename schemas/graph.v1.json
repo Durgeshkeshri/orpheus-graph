@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orpheus.invalid/schema/graph.v1.json",
+  "title": "Orpheus graph, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "version",
+    "entry",
+    "nodes"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entry": {
+      "type": "string"
+    },
+    "slot_acceptance": {},
+    "batch_mode": {},
+    "error_policy": {},
+    "max_hops": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_path_length": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_slot_history": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "slots": {
+      "type": "object"
+    },
+    "nodes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "content": {},
+          "speech": {},
+          "protocol": {},
+          "tool_rule": {},
+          "retry_speech": {},
+          "resume_speech": {},
+          "slots": {},
+          "optional_slots": {},
+          "when_prefilled": {},
+          "max_retries": {},
+          "retries_exhausted": {},
+          "wait_for_speech": {},
+          "no_response": {},
+          "must_complete_speech": {},
+          "on_revisit": {},
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "to"
+              ],
+              "properties": {
+                "direct_only": {},
+                "end_reason": {},
+                "label": {},
+                "priority": {},
+                "to": {
+                  "type": "string"
+                },
+                "when": {}
+              }
+            }
+          },
+          "otherwise": {},
+          "end_reason": {},
+          "signals": {},
+          "hooks": {},
+          "tags": {},
+          "meta": {}
+        }
+      }
+    },
+    "constants": {
+      "type": "object"
+    },
+    "interceptors": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "outcomes": {},
+    "hooks": {},
+    "sensitive_context": {},
+    "fragments": {},
+    "directives": {},
+    "meta": {},
+    "content": {}
+  }
+}

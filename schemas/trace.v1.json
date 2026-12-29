@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orpheus.invalid/schema/trace.v1.json",
+  "title": "Orpheus step trace, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "session_id",
+    "step_seq",
+    "at",
+    "event",
+    "slot_writes",
+    "evaluated",
+    "transitions",
+    "hooks",
+    "actions",
+    "errors",
+    "status"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "step_seq": {
+      "type": "integer"
+    },
+    "at": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "event": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "type"
+      ]
+    },
+    "slot_writes": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4
+      }
+    },
+    "evaluated": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hooks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type"
+        ]
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "advanced",
+        "waiting",
+        "rejected",
+        "stuck",
+        "terminal"
+      ]
+    }
+  }
+}

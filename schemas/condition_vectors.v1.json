@@ -1,0 +1,550 @@
+{
+  "version": 1,
+  "env": {
+    "n": 5,
+    "f": 2.5,
+    "s": "hello world",
+    "b": true,
+    "z": null,
+    "items": [
+      "a",
+      "b"
+    ],
+    "$context.tier": "gold",
+    "$constants.max": 8
+  },
+  "vectors": [
+    {
+      "name": "equal numbers",
+      "expr": {
+        "==": [
+          {
+            "var": "n"
+          },
+          5
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "equal int float",
+      "expr": {
+        "==": [
+          {
+            "var": "n"
+          },
+          5.0
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "equal different",
+      "expr": {
+        "==": [
+          {
+            "var": "n"
+          },
+          6
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "empty is never equal",
+      "expr": {
+        "==": [
+          {
+            "var": "z"
+          },
+          5
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "empty is never equal to empty",
+      "expr": {
+        "==": [
+          {
+            "var": "z"
+          },
+          {
+            "var": "missing"
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "bool is not a number",
+      "expr": {
+        "==": [
+          {
+            "var": "b"
+          },
+          1
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "not equal",
+      "expr": {
+        "!=": [
+          {
+            "var": "n"
+          },
+          6
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "not equal with empty is false",
+      "expr": {
+        "!=": [
+          {
+            "var": "z"
+          },
+          6
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "strict equal same type",
+      "expr": {
+        "===": [
+          {
+            "var": "n"
+          },
+          5
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "strict equal int vs float",
+      "expr": {
+        "===": [
+          {
+            "var": "n"
+          },
+          5.0
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "strict not equal",
+      "expr": {
+        "!==": [
+          {
+            "var": "n"
+          },
+          "5"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "less than",
+      "expr": {
+        "<": [
+          {
+            "var": "n"
+          },
+          8
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "less or equal",
+      "expr": {
+        "<=": [
+          {
+            "var": "n"
+          },
+          5
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "greater than",
+      "expr": {
+        ">": [
+          {
+            "var": "n"
+          },
+          5
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "greater or equal",
+      "expr": {
+        ">=": [
+          {
+            "var": "n"
+          },
+          5
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "order with empty is false",
+      "expr": {
+        ">": [
+          {
+            "var": "z"
+          },
+          1
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "order does not coerce strings",
+      "expr": {
+        "<": [
+          {
+            "var": "n"
+          },
+          "9"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "order on bool is false",
+      "expr": {
+        ">": [
+          {
+            "var": "b"
+          },
+          0
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "in a list",
+      "expr": {
+        "in": [
+          "a",
+          {
+            "var": "items"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "not in a list",
+      "expr": {
+        "in": [
+          "c",
+          {
+            "var": "items"
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "substring in string",
+      "expr": {
+        "in": [
+          "wor",
+          {
+            "var": "s"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "matches",
+      "expr": {
+        "matches": [
+          {
+            "var": "s"
+          },
+          "^hello"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "matches no",
+      "expr": {
+        "matches": [
+          {
+            "var": "s"
+          },
+          "^world"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "matches on non string is false",
+      "expr": {
+        "matches": [
+          {
+            "var": "n"
+          },
+          "5"
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "and true",
+      "expr": {
+        "and": [
+          {
+            "==": [
+              {
+                "var": "n"
+              },
+              5
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "s"
+              },
+              "hello world"
+            ]
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "and false",
+      "expr": {
+        "and": [
+          {
+            "==": [
+              {
+                "var": "n"
+              },
+              5
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "n"
+              },
+              6
+            ]
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "or",
+      "expr": {
+        "or": [
+          {
+            "==": [
+              {
+                "var": "n"
+              },
+              6
+            ]
+          },
+          {
+            "==": [
+              {
+                "var": "n"
+              },
+              5
+            ]
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "not",
+      "expr": {
+        "!": [
+          {
+            "==": [
+              {
+                "var": "n"
+              },
+              6
+            ]
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "filled",
+      "expr": {
+        "filled": "n"
+      },
+      "expected": true
+    },
+    {
+      "name": "filled empty",
+      "expr": {
+        "filled": "z"
+      },
+      "expected": false
+    },
+    {
+      "name": "empty",
+      "expr": {
+        "empty": "z"
+      },
+      "expected": true
+    },
+    {
+      "name": "empty missing",
+      "expr": {
+        "empty": "missing"
+      },
+      "expected": true
+    },
+    {
+      "name": "context reference",
+      "expr": {
+        "==": [
+          {
+            "var": "$context.tier"
+          },
+          "gold"
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "constant reference",
+      "expr": {
+        "<": [
+          {
+            "var": "n"
+          },
+          {
+            "var": "$constants.max"
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "nested",
+      "expr": {
+        "and": [
+          {
+            "or": [
+              {
+                "==": [
+                  {
+                    "var": "n"
+                  },
+                  1
+                ]
+              },
+              {
+                ">": [
+                  {
+                    "var": "n"
+                  },
+                  3
+                ]
+              }
+            ]
+          },
+          {
+            "!": [
+              {
+                "empty": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "not in on a filled slot",
+      "expr": {
+        "and": [
+          {
+            "filled": {
+              "var": "n"
+            }
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": "n"
+                  },
+                  [
+                    1,
+                    2
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "not in on an empty slot is false",
+      "expr": {
+        "and": [
+          {
+            "filled": {
+              "var": "z"
+            }
+          },
+          {
+            "!": [
+              {
+                "in": [
+                  {
+                    "var": "z"
+                  },
+                  [
+                    1,
+                    2
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "filled accepts a var object",
+      "expr": {
+        "filled": {
+          "var": "n"
+        }
+      },
+      "expected": true
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orpheus.invalid/schema/session.v1.json",
+  "title": "Orpheus session, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "graph_name",
+    "graph_version",
+    "schema_version",
+    "locale",
+    "context",
+    "slots",
+    "history",
+    "runtime",
+    "scratch"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "graph_name": {
+      "type": "string"
+    },
+    "graph_version": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "locale": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "context": {
+      "type": "object"
+    },
+    "slots": {
+      "type": "object"
+    },
+    "scratch": {
+      "type": "object"
+    },
+    "history": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "confidence",
+            "source",
+            "node",
+            "asked",
+            "step",
+            "at"
+          ],
+          "properties": {
+            "value": {},
+            "confidence": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "source": {
+              "type": "string"
+            },
+            "node": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "asked": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "integer"
+            },
+            "at": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase",
+        "current_node",
+        "previous_node",
+        "path",
+        "visits",
+        "attempts",
+        "node_entered_at",
+        "awaiting_speech",
+        "interceptors_fired",
+        "return_stack",
+        "step_seq",
+        "recent_events",
+        "resume_count",
+        "end_reason",
+        "outcome",
+        "started_at",
+        "updated_at"
+      ],
+      "properties": {
+        "phase": {
+          "type": "string"
+        },
+        "current_node": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "previous_node": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "visits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "node_entered_at": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "awaiting_speech": {
+          "type": "boolean"
+        },
+        "interceptors_fired": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "return_stack": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "node",
+              "attempts",
+              "awaiting_speech"
+            ],
+            "properties": {
+              "node": {
+                "type": "string"
+              },
+              "attempts": {
+                "type": "integer"
+              },
+              "awaiting_speech": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "step_seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recent_events": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "resume_count": {
+          "type": "integer"
+        },
+        "end_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "end_reason_pos": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "outcome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started_at": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
