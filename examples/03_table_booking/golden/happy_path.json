@@ -1,0 +1,27 @@
+{
+  "path": [
+    "greeting",
+    "intro",
+    "party_size",
+    "pick_date",
+    "confirmed",
+    "end"
+  ],
+  "outcome": "Booked",
+  "end_reason": "completed",
+  "statuses": [
+    "advanced",
+    "advanced",
+    "advanced",
+    "advanced",
+    "terminal"
+  ],
+  "transitions": [
+    "\u2205\u2192greeting",
+    "greeting\u2192intro",
+    "intro\u2192party_size",
+    "party_size\u2192pick_date",
+    "pick_date\u2192confirmed",
+    "confirmed\u2192end"
+  ]
+}

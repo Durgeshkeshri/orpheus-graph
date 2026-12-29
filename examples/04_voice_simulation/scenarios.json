@@ -1,0 +1,17 @@
+[
+  {
+    "name": "cooperative",
+    "customer": "You are Asha, a calm customer. You answer briefly and politely.",
+    "facts": {"name": "Asha", "party_size": 4, "date": "24 December 2026"},
+    "twist": null
+  },
+  {
+    "name": "changes_mind",
+    "customer": "You are Ravi, a bit hurried. You answer in very short sentences.",
+    "facts": {"name": "Ravi", "party_size": 3, "date": "30 December 2026"},
+    "twist": {
+      "when_node": "pick_date",
+      "say": "Change of plan: when asked for the date, say New Year's Eve, 31 December 2026, instead."
+    }
+  }
+]

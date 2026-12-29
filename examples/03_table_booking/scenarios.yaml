@@ -1,0 +1,38 @@
+- name: happy path
+  events:
+    - {type: SlotUpdate, name: is_right_person, value: true}
+    - {type: SlotUpdate, name: party_size, value: 4}
+    - {type: SlotUpdate, name: date, value: "2026-12-24"}
+  expect:
+    outcome: Booked
+    end_reason: completed
+- name: group too large
+  events:
+    - {type: SlotUpdate, name: is_right_person, value: true}
+    - {type: SlotUpdate, name: party_size, value: 12}
+  expect:
+    outcome: Handed To Staff
+    end_reason: too_large_for_phone
+- name: wrong person
+  events:
+    - {type: SlotUpdate, name: is_right_person, value: false}
+  expect:
+    outcome: Wrong Person
+    end_reason: wrong_person
+- name: caller is busy
+  events:
+    - {type: SlotUpdate, name: is_right_person, value: true}
+    - {type: SlotUpdate, name: can_talk, value: false}
+    - {type: SlotUpdate, name: callback_time, value: tomorrow morning}
+  expect:
+    outcome: Callback
+    end_reason: callback_requested
+- name: caller cannot be understood
+  events:
+    - {type: SlotUpdate, name: is_right_person, value: true}
+    - {type: UserTurn, text: um}
+    - {type: UserTurn, text: uh}
+    - {type: UserTurn, text: er}
+  expect:
+    outcome: Handed To Staff
+    end_reason: handoff

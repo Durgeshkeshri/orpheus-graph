@@ -1,0 +1,170 @@
+name: booking
+version: 1.0.0
+entry: greeting
+slot_acceptance: declared
+batch_mode: atomic
+error_policy:
+  fail_fast: true
+max_hops: 25
+max_path_length: 500
+max_slot_history: 50
+slots:
+  is_right_person:
+    type: bool
+  can_talk:
+    type: bool
+  party_size:
+    type: int
+    min: 1
+    max: 40
+    rejection_message: Please tell me the number.
+  date:
+    type: date
+  callback_time:
+    type: str
+nodes:
+  greeting:
+    kind: ask
+    content:
+      speech: Hello, am I speaking with {name}?
+    slots:
+    - is_right_person
+    edges:
+    - to: intro
+      when:
+        ===:
+        - var: is_right_person
+        - true
+    - to: wrong_person
+      when:
+        ===:
+        - var: is_right_person
+        - false
+      end_reason: wrong_person
+  intro:
+    kind: say
+    content:
+      speech: I'm calling about your table booking.
+    edges:
+    - to: party_size
+  party_size:
+    kind: ask
+    content:
+      speech: How many people is it for?
+      retry_speech: Sorry, how many?
+    slots:
+    - party_size
+    optional_slots:
+    - date
+    max_retries: 2
+    retries_exhausted:
+      goto: unclear
+    edges:
+    - to: large_group
+      when:
+        '>':
+        - var: party_size
+        - var: $constants.max_party
+      end_reason: too_large_for_phone
+      direct_only: true
+    - to: pick_date
+      when:
+        <=:
+        - var: party_size
+        - var: $constants.max_party
+  pick_date:
+    kind: ask
+    content:
+      speech: Which date would you like?
+    slots:
+    - date
+    edges:
+    - to: confirmed
+      end_reason: completed
+  confirmed:
+    kind: say
+    content:
+      speech: You're booked for {date}. Goodbye.
+    wait_for_speech: true
+    edges:
+    - to: end
+  wrong_person:
+    kind: say
+    content:
+      speech: Sorry to have troubled you. Goodbye.
+    wait_for_speech: true
+    edges:
+    - to: end
+  unclear:
+    kind: say
+    content:
+      speech: Let me pass you to a colleague.
+    wait_for_speech: true
+    edges:
+    - to: to_staff
+  large_group:
+    kind: say
+    content:
+      speech: For a group that size I'll pass you to our events team.
+    wait_for_speech: true
+    edges:
+    - to: to_staff
+  callback_ask:
+    kind: ask
+    content:
+      speech: When would be a better time to call?
+    slots:
+    - callback_time
+    edges:
+    - to: callback_bye
+    tags:
+    - closing
+  callback_bye:
+    kind: say
+    content:
+      speech: We'll call you {callback_time}. Goodbye.
+    wait_for_speech: true
+    edges:
+    - to: end
+    tags:
+    - closing
+  end:
+    kind: terminal
+  to_staff:
+    kind: terminal
+    end_reason: handoff
+    signals:
+    - name: handoff
+      slots:
+      - party_size
+      - date
+constants:
+  max_party: 8
+interceptors:
+- id: busy
+  when:
+    ===:
+    - var: can_talk
+    - false
+  to: callback_ask
+  scope:
+    exclude_tags:
+    - closing
+    require_slots:
+    - is_right_person
+  end_reason: callback_requested
+outcomes:
+  patterns:
+  - - completed
+    - Booked
+  - - callback_*
+    - Callback
+  - - too_large_*
+    - Handed To Staff
+  - - handoff
+    - Handed To Staff
+  - - wrong_person
+    - Wrong Person
+  - - caller_hung_up
+    - Dropped
+  default: Unknown
