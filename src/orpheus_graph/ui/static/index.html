@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Orpheus graph</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f1f2f4;        --surface: #ffffff;
+    --ink: #14161a;       --ink-2: #3a404a;      --ink-3: #565c68;
+    --line: #d6d8de;      --line-strong: #7f8591; --edge: #666d7a;
+    --accent: #1f47b8;    --accent-soft: #dce5fb;
+    --error: #b42318;     --error-soft: #fbeceb;  --warn: #8a5a00;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --panel-w: 360px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; grid-template-rows: 48px minmax(0, 1fr);
+    background: var(--bg); color: var(--ink);
+    font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { font: inherit; color: inherit; }
+  code, .mono { font-family: var(--mono); }
+  .note { color: var(--ink-3); font-size: 12.5px; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 0 16px;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.005em; }
+  .version { margin-left: 8px; color: var(--ink-3); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  #counts { margin: 0; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .spacer { flex: 1; }
+  .btn {
+    height: 30px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 6px;
+    background: transparent; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--ink-3); }
+  .status { display: inline-flex; align-items: center; gap: 7px; border-color: transparent; padding: 0 8px; }
+  .status:hover { border-color: var(--line-strong); }
+  .status:disabled { cursor: default; }
+  .status:disabled:hover { border-color: transparent; }
+  .status[aria-pressed="true"], #overview[aria-pressed="true"] { background: var(--bg); border-color: var(--ink-3); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink-3); }
+  .dot.error { background: var(--error); border-color: var(--error); }
+  .dot.warning { background: var(--warn); border-color: var(--warn); }
+  .search { position: relative; display: block; }
+  .search input {
+    width: 230px; height: 30px; padding: 0 48px 0 10px; border: 1px solid var(--line-strong);
+    border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit;
+    caret-color: var(--accent);
+  }
+  .search input::placeholder { color: var(--ink-3); }
+  .search input:focus-visible { outline-offset: 0; border-color: var(--accent); }
+  .search .hint {
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none;
+    color: var(--ink-3); font: 11px var(--mono); font-variant-numeric: tabular-nums;
+  }
+
+  /* Canvas */
+  #layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; position: relative; }
+  main { position: relative; overflow: hidden; min-width: 0; }
+  svg#svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  svg#svg.panning { cursor: grabbing; }
+  svg text { user-select: none; }
+
+  .node { cursor: pointer; outline: none; transition: opacity .12s; }
+  .node .shape { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.25; }
+  .node .ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+  .node:focus-visible .ring { opacity: 1; }
+  .node .id { font: 600 13px var(--mono); fill: var(--ink); }
+  .node .sub { font: 12px var(--sans); fill: var(--ink-2); }
+  .node.terminal .shape { stroke: var(--ink); stroke-width: 1.75; }
+  .node .inner { fill: none; stroke: var(--ink-2); stroke-width: 1; }
+  .node.return .shape { stroke-dasharray: 4 3; }
+  .node:hover .shape { stroke: var(--ink); }
+  .node.selected .shape { stroke: var(--accent); stroke-width: 2.25; }
+  .node.dim { opacity: .35; }
+
+  .edge { transition: opacity .12s; }
+  .edge path { fill: none; stroke: var(--edge); stroke-width: 1.5; transition: stroke .12s; }
+  .edge.fallback path { stroke-dasharray: 4 3; }
+  .edge.hot path { stroke: var(--accent); stroke-width: 2.25; }
+  .edge.dim { opacity: .28; }
+  .edge-label { font: 11.5px var(--mono); fill: var(--ink-2); text-anchor: middle; pointer-events: none;
+                paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  .edge-label.hot { fill: var(--ink); }
+  .edge-label.dim { opacity: .3; }
+  .labels-off .edge-label:not(.hot) { display: none; }
+
+  .rule { cursor: pointer; outline: none; transition: opacity .12s; }
+  .rule .shape { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 5 3; }
+  .rule .id { font: 600 12.5px var(--mono); fill: var(--ink); }
+  .rule .sub { font: 11.5px var(--mono); fill: var(--ink-2); }
+  .rule:hover .shape { stroke: var(--ink); }
+  .rule.selected .shape { stroke: var(--accent); stroke-width: 1.5; }
+  .rule:focus-visible .shape { stroke: var(--accent); stroke-width: 2; }
+  .rule.dim { opacity: .35; }
+  .rule-link { fill: none; stroke: var(--ink-2); stroke-width: 1.25; stroke-dasharray: 5 3; }
+  .rule-link.hot { stroke: var(--accent); }
+  .rule-link.dim { opacity: .22; }
+  .start-text { font: 12px var(--sans); fill: var(--ink-2); text-anchor: end; }
+  .start-line { stroke: var(--edge); stroke-width: 1.5; fill: none; }
+
+  #key {
+    position: absolute; left: 12px; bottom: 12px; display: flex; gap: 16px; padding: 5px 9px;
+    border-radius: 6px; background: color-mix(in srgb, var(--bg) 90%, transparent);
+    color: var(--ink-2); font-size: 12px; pointer-events: none;
+  }
+  #key span { display: inline-flex; align-items: center; gap: 6px; }
+  #key svg { width: 22px; height: 14px; overflow: visible; }
+  #key .shape { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.25; }
+  #key .solid { stroke: var(--ink); stroke-width: 1.75; }
+  #key .inner { fill: none; stroke: var(--ink-2); stroke-width: 1; }
+  #key .dashed { stroke-dasharray: 3 2; }
+  #key line { stroke: var(--edge); stroke-width: 1.5; stroke-dasharray: 3 2; }
+
+  #notice {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: min(640px, 88%);
+    padding: 7px 12px; border-radius: 6px; border: 1px solid var(--error);
+    background: var(--error-soft); color: var(--error); font-size: 12px; display: none;
+    white-space: pre-wrap;
+  }
+  #notice.open { display: block; }
+  #empty { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; }
+  #empty.open { display: grid; }
+  #empty h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  #empty p { margin: 0 auto; max-width: 52ch; color: var(--ink-3); }
+  #empty pre { margin: 12px auto 0; max-width: 72ch; max-height: 50vh; overflow: auto; text-align: left; white-space: pre-wrap;
+               font: 12px/1.5 var(--mono); color: var(--error); }
+
+  /* Side panel */
+  aside {
+    width: var(--panel-w); background: var(--surface); border-left: 1px solid var(--line);
+    overflow: auto; display: none; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  }
+  aside.open { display: block; }
+  .panel-head {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; gap: 8px;
+    padding: 14px 16px 12px; background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .panel-head h2 { margin: 0; font-size: 16px; font-weight: 600; word-break: break-word; }
+  .panel-head h2.mono { font-weight: 600; font-size: 14.5px; }
+  .panel-head p { margin: 2px 0 0; color: var(--ink-3); font-size: 12.5px; }
+  .icon-btn { margin-left: auto; flex: none; width: 24px; height: 24px; padding: 0; border: 0;
+              background: transparent; border-radius: 5px; color: var(--ink-3); cursor: pointer;
+              display: grid; place-items: center; }
+  .icon-btn:hover { background: var(--bg); color: var(--ink); }
+  .panel-body { padding: 0 16px 24px; }
+  section { padding-top: 16px; }
+  section h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  section p { margin: 0; }
+  .says { padding: 9px 11px; background: var(--bg); border-radius: 6px; white-space: pre-wrap; }
+  .ph { font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); }
+  .list { margin: 0; padding: 0; list-style: none; }
+  .list li { padding: 7px 0; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; padding-top: 0; }
+  .numbered { counter-reset: n; }
+  .numbered li { counter-increment: n; display: grid; grid-template-columns: 18px 1fr; }
+  .numbered li::before { content: counter(n); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .link { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer;
+          font: 600 12.5px var(--mono); text-align: left; word-break: break-all; }
+  .link:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .cond { display: block; margin-top: 1px; color: var(--ink-2); font: 12.5px/1.45 var(--mono); word-break: break-word; }
+  .pairs { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+  .pairs dt { color: var(--ink-3); }
+  .pairs dd { margin: 0; font-family: var(--mono); font-size: 12.5px; word-break: break-word; }
+  .action { margin-top: 14px; width: 100%; height: 32px; border: 1px solid var(--line-strong); border-radius: 6px;
+            background: transparent; cursor: pointer; }
+  .action:hover { border-color: var(--ink); }
+  .action[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .slot-row { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; }
+  .slot-row .note { text-align: right; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+  .kv dt { font: 600 12.5px var(--mono); }
+  .kv dd { margin: 0; font: 12.5px var(--mono); color: var(--ink-2); word-break: break-word; }
+  .finding { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+  .sev { font-weight: 600; font-size: 12.5px; }
+  .sev.error { color: var(--error); } .sev.warning { color: var(--warn); } .sev.note { color: var(--ink-3); }
+  .finding > :nth-child(n+3) { grid-column: 2; }
+
+  @media (max-width: 900px) {
+    #counts { display: none; }
+    aside { position: absolute; right: 0; top: 0; bottom: 0; z-index: 3; max-width: 100%;
+            box-shadow: -8px 0 24px rgba(0, 0, 0, .12); }
+    .search input { width: 150px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name">Orpheus graph</h1>
+  <p id="counts"></p>
+  <span class="spacer"></span>
+  <button class="btn" id="overview" aria-pressed="false" title="Slots, constants and outcomes">Overview</button>
+  <button class="btn status" id="status" aria-pressed="false" hidden></button>
+  <label class="search">
+    <input id="search" type="search" placeholder="Find a step or slot" aria-label="Find a step or slot" autocomplete="off" spellcheck="false">
+    <span class="hint" id="hint">/</span>
+  </label>
+  <button class="btn" id="fit" title="Fit the graph on screen (F)">Fit</button>
+</header>
+<div id="layout">
+  <main id="stage">
+    <svg id="svg" role="group" aria-label="Flow graph">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M1,1 L9,5 L1,9 z" fill="var(--edge)"/></marker>
+        <marker id="arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M1,1 L9,5 L1,9 z" fill="var(--accent)"/></marker>
+      </defs>
+      <g id="viewport"></g>
+    </svg>
+    <div id="key" aria-hidden="true"></div>
+    <div id="notice" role="status"></div>
+    <div id="empty"></div>
+  </main>
+  <aside id="side" aria-label="Details"></aside>
+</div>
+
+<script>
+"use strict";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SVG_TAGS = new Set(["svg", "g", "path", "rect", "text", "title", "line"]);
+const NODE = {w: 212, h: 56};
+const RULE = {w: 236, h: 44};
+const LABEL_MIN_ZOOM = 0.7;                // below this, edge labels show only for the focused step
+const COMPACT_ABOVE = 24;                  // larger graphs get tighter spacing
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  data: null, raw: "", selected: null, hover: null, page: null, pathTo: null, query: "",
+  view: {x: 0, y: 0, k: 1}, layout: null,
+};
+let drawn = null;                          // the elements of the current drawing
+
+function h(tag, attrs, ...kids) {
+  const node = SVG_TAGS.has(tag) ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    node.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return node;
+}
+const clip = (text, max) => (text && text.length > max ? text.slice(0, max - 1) + "…" : text || "");
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// ---- layout: layers by longest path, loops routed underneath ------------------------------
+function computeLayout(d) {
+  const ids = d.nodes.map((n) => n.id), known = new Set(ids);
+  const edges = d.edges.filter((e) => known.has(e.from) && known.has(e.to));
+  const out = Object.fromEntries(ids.map((id) => [id, []]));
+  edges.forEach((e) => out[e.from].push(e.to));
+
+  const seen = {}, back = new Set();
+  const walk = (u) => {
+    seen[u] = 1;
+    for (const v of out[u]) {
+      if (seen[v] === 1) back.add(u + ">" + v);
+      else if (!seen[v]) walk(v);
+    }
+    seen[u] = 2;
+  };
+  if (known.has(d.entry)) walk(d.entry);
+  ids.forEach((id) => { if (!seen[id]) walk(id); });
+
+  const layer = Object.fromEntries(ids.map((id) => [id, 0]));
+  const reached = new Set(edges.filter((e) => e.from !== e.to).map((e) => e.to));
+  d.rules.forEach((r) => r.to && reached.add(r.to));
+  ids.forEach((id) => { if (id !== d.entry && !reached.has(id)) layer[id] = 1; });
+  for (let pass = 0; pass < ids.length; pass++) {
+    let changed = false;
+    edges.forEach((e) => {
+      if (e.from === e.to || back.has(e.from + ">" + e.to)) return;
+      if (layer[e.to] < layer[e.from] + 1) { layer[e.to] = layer[e.from] + 1; changed = true; }
+    });
+    if (!changed) break;
+  }
+
+  const columns = [];
+  ids.forEach((id) => (columns[layer[id]] = columns[layer[id]] || []).push(id));
+  for (let i = 0; i < columns.length; i++) columns[i] = columns[i] || [];
+  const row = {}, ruleTargets = new Set(d.rules.map((r) => r.to).filter(Boolean));
+  columns.forEach((col) => col.forEach((id, i) => (row[id] = i)));
+  for (let sweep = 0; sweep < 4; sweep++) {
+    const useIncoming = sweep % 2 === 0;
+    columns.forEach((col, li) => {
+      const score = (id) => {
+        if (ruleTargets.has(id)) return -1;
+        const near = edges
+          .filter((e) => (useIncoming ? e.to === id && layer[e.from] < li : e.from === id && layer[e.to] > li))
+          .map((e) => row[useIncoming ? e.from : e.to]);
+        return near.length ? near.reduce((a, b) => a + b, 0) / near.length : row[id];
+      };
+      col.sort((a, b) => score(a) - score(b));
+      col.forEach((id, i) => (row[id] = i));
+    });
+  }
+
+  const compact = ids.length > COMPACT_ABOVE;
+  const gap = {x: 180, y: compact ? 18 : 36};
+  const tallest = Math.max(...columns.map((c) => c.length), 1);
+  const top = d.rules.length ? RULE.h + 64 : 0;
+  const pos = {};
+  columns.forEach((col, li) => col.forEach((id, i) => {
+    pos[id] = {
+      x: li * (NODE.w + gap.x),
+      y: top + (i + (tallest - col.length) / 2) * (NODE.h + gap.y),
+      layer: li, row: i,
+    };
+  }));
+
+  // Rules sit in a band above the graph, over the step they jump to, and never overlap.
+  const placed = d.rules
+    .map((r) => ({r, want: r.to && pos[r.to] ? pos[r.to].x + (NODE.w - RULE.w) / 2 : Infinity}))
+    .sort((a, b) => a.want - b.want);
+  const rulePos = {};
+  let cursor = -Infinity;
+  placed.forEach(({r, want}) => {
+    const x = Math.max(want === Infinity ? 0 : want, cursor);
+    rulePos[r.id] = {x, y: 0};
+    cursor = x + RULE.w + 14;
+  });
+  return {pos, back, rulePos, columns, edges};
+}
+
+// ---- drawing -----------------------------------------------------------------------------
+function shapeFor(kind) {
+  const {w, h: height} = NODE, c = 10;
+  if (kind === "say") return h("rect", {class: "shape", width: w, height, rx: height / 2.4});
+  if (kind === "decide")
+    return h("path", {class: "shape",
+      d: `M${c},0 H${w - c} L${w},${c} V${height - c} L${w - c},${height} H${c} L0,${height - c} V${c} Z`});
+  return h("rect", {class: "shape", width: w, height, rx: 5});
+}
+
+function subtitle(n) {
+  if (n.kind === "ask") {
+    const slots = n.slots.concat(n.optional_slots.map((s) => s + "?"));
+    return slots.length ? "asks " + slots.join(", ") : "asks";
+  }
+  if (n.kind === "say") return n.speech ? clip(n.speech.replace(/\s+/g, " "), 30) : "says";
+  if (n.kind === "terminal") return n.end_reason ? "ends · " + n.end_reason : "ends the call";
+  if (n.kind === "decide") return "routes by condition";
+  return "goes back";
+}
+
+const conditionOf = (e) => e.label || (e.otherwise ? "otherwise" : e.when || "always");
+const canvasLabel = (e) => (e.label || e.otherwise || e.when ? conditionOf(e) : "");
+const isFallback = (e) => e.otherwise || e.after_retries;
+
+function edgePath(e, lay, lanes) {
+  const a = lay.pos[e.from], b = lay.pos[e.to];
+  if (e.from === e.to) {
+    const x = a.x + NODE.w, y = a.y;
+    return {d: `M${x},${y + 14} C${x + 44},${y - 8} ${x + 44},${y + NODE.h + 8} ${x},${y + NODE.h - 14}`,
+            lx: x + 44, ly: y + NODE.h / 2 + 4};
+  }
+  if (lay.back.has(e.from + ">" + e.to)) {
+    const lane = (lanes[e.from] = (lanes[e.from] || 0) + 1);
+    const x1 = a.x + NODE.w / 2 + lane * 10, y1 = a.y + NODE.h;
+    const x2 = b.x + NODE.w / 2 + lane * 10, y2 = b.y + NODE.h;
+    const drop = 46 + lane * 14 + Math.abs(a.layer - b.layer) * 6;
+    return {d: `M${x1},${y1} C${x1},${y1 + drop} ${x2},${y2 + drop} ${x2},${y2}`,
+            lx: (x1 + x2) / 2, ly: Math.max(y1, y2) + drop * 0.75 + 4};
+  }
+  const x1 = a.x + NODE.w, y1 = a.y + NODE.h / 2, x2 = b.x, y2 = b.y + NODE.h / 2;
+  const dx = Math.max(32, (x2 - x1) / 2), t = 0.6, u = 1 - t;
+  const at = (p0, p1, p2, p3) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+  return {d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`,
+          lx: at(x1, x1 + dx, x2 - dx, x2), ly: at(y1, y1, y2, y2) - 6};
+}
+
+const activate = (key) => (ev) => {
+  if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(key); }
+};
+
+function draw() {
+  const d = state.data, lay = (state.layout = computeLayout(d));
+  const vp = $("viewport");
+  vp.replaceChildren();
+  const edgeLayer = h("g"), ruleLayer = h("g"), nodeLayer = h("g"), labelLayer = h("g");
+  vp.append(edgeLayer, ruleLayer, nodeLayer, labelLayer);
+  drawn = {nodes: new Map(), edges: [], rules: new Map()};
+
+  const lanes = {};
+  lay.edges.forEach((e) => {
+    const {d: path, lx, ly} = edgePath(e, lay, lanes);
+    const g = h("g", {class: "edge" + (isFallback(e) ? " fallback" : "")},
+      h("path", {d: path, "marker-end": "url(#arrow)"}));
+    const text = canvasLabel(e);
+    const label = text ? h("text", {class: "edge-label", x: lx, y: ly}, clip(text, 22),
+      h("title", {}, `${e.from} → ${e.to}\n${text}`)) : null;
+    edgeLayer.append(g);
+    if (label) labelLayer.append(label);
+    drawn.edges.push({e, g, label});
+  });
+
+  d.nodes.forEach((n) => {
+    const {x, y} = lay.pos[n.id], pad = n.kind === "say" ? 18 : 14, key = "n:" + n.id;
+    const g = h("g", {
+        class: `node ${n.kind}`, transform: `translate(${x},${y})`,
+        role: "button", tabindex: "-1", "aria-label": `${n.id}, ${n.kind} step`,
+        onclick: (ev) => { ev.stopPropagation(); select(key); },
+        onkeydown: activate(key),
+        onmouseenter: () => hover(key), onmouseleave: () => hover(null),
+      },
+      shapeFor(n.kind),
+      n.kind === "terminal" ? h("rect", {class: "inner", x: 3.5, y: 3.5, width: NODE.w - 7, height: NODE.h - 7, rx: 3}) : null,
+      h("rect", {class: "ring", x: -3, y: -3, width: NODE.w + 6, height: NODE.h + 6, rx: 8}),
+      h("text", {class: "id", x: pad, y: 24}, clip(n.id, 23)),
+      h("text", {class: "sub", x: pad, y: 43}, clip(subtitle(n), 30)),
+      h("title", {}, n.id + (n.speech ? "\n" + n.speech : "")));
+    nodeLayer.append(g);
+    drawn.nodes.set(n.id, g);
+  });
+
+  if (lay.pos[d.entry]) {                    // an arrow into the entry step
+    const {x, y} = lay.pos[d.entry], mid = y + NODE.h / 2;
+    vp.append(
+      h("path", {class: "start-line", d: `M${x - 30},${mid} H${x - 2}`, "marker-end": "url(#arrow)"}),
+      h("text", {class: "start-text", x: x - 36, y: mid + 4}, "start"));
+  }
+
+  d.rules.forEach((r) => {
+    const {x, y} = lay.rulePos[r.id], key = "r:" + r.id;
+    const g = h("g", {
+        class: "rule", role: "button", tabindex: "-1", "aria-label": `${r.id}, global rule`,
+        onclick: (ev) => { ev.stopPropagation(); select(key); },
+        onkeydown: activate(key),
+        onmouseenter: () => hover(key), onmouseleave: () => hover(null),
+      },
+      h("rect", {class: "shape", x, y, width: RULE.w, height: RULE.h, rx: 5}),
+      h("text", {class: "id", x: x + 12, y: y + 18}, clip(r.id, 26)),
+      h("text", {class: "sub", x: x + 12, y: y + 34}, clip(r.when, 31)),
+      h("title", {}, `${r.id}\nwhen ${r.when}\n${r.stays ? "stays on the current step" : "goes to " + r.to}`));
+    ruleLayer.append(g);
+    let link = null;
+    if (r.to && lay.pos[r.to]) {
+      const t = lay.pos[r.to], x1 = x + RULE.w / 2, y1 = y + RULE.h, x2 = t.x + NODE.w / 2, y2 = t.y;
+      link = h("path", {class: "rule-link", d: `M${x1},${y1} C${x1},${y1 + 36} ${x2},${y2 - 36} ${x2},${y2}`,
+                        "marker-end": "url(#arrow)"});
+      ruleLayer.prepend(link);
+    }
+    drawn.rules.set(r.id, {g, link});
+  });
+  paint();
+  applyView();
+}
+
+// ---- focus, search and selection ----------------------------------------------------------
+function matches(n, q) {
+  return [n.id, n.speech || "", ...n.slots, ...n.optional_slots, ...n.tags].join(" ").toLowerCase().includes(q);
+}
+
+const mentions = (text, name) => !!text && new RegExp("\\b" + name + "\\b").test(text);
+
+function pathFromStart(target) {            // the shortest route from the entry step, as nodes and edges
+  const entry = state.data.entry, via = new Map([[entry, null]]), queue = [entry];
+  while (queue.length) {
+    const at = queue.shift();
+    if (at === target) break;
+    for (const {e} of drawn.edges) {
+      if (e.from === at && !via.has(e.to)) { via.set(e.to, e); queue.push(e.to); }
+    }
+  }
+  if (!via.has(target)) return null;
+  const nodes = new Set(), edges = new Set();
+  for (let at = target; at; ) { nodes.add(at); const e = via.get(at); if (e) edges.add(e); at = e ? e.from : null; }
+  return {nodes, edges};
+}
+
+function slotUse(name) {                    // where a slot is collected and where conditions read it
+  const d = state.data;
+  return {
+    collectors: d.nodes.filter((n) => n.slots.includes(name) || n.optional_slots.includes(name)),
+    readers: d.edges.filter((e) => mentions(e.when, name)),
+    rules: d.rules.filter((r) => mentions(r.when, name) || r.needs.includes(name)),
+  };
+}
+
+function relation(focus) {                  // what to keep lit while something is focused
+  const d = state.data, kind = focus.slice(0, 1), id = focus.slice(2);
+  const nodes = new Set(), rules = new Set(), edges = new Set();
+  if (kind === "n") {
+    if (!state.hover && state.pathTo === id) {
+      const path = pathFromStart(id);
+      if (path) return {nodes: path.nodes, rules, edges: path.edges};
+    }
+    nodes.add(id);
+    drawn.edges.forEach(({e}) => {
+      if (e.from === id || e.to === id) { edges.add(e); nodes.add(e.from); nodes.add(e.to); }
+    });
+    d.rules.forEach((r) => { if (r.to === id) rules.add(r.id); });
+  } else if (kind === "r") {
+    const rule = d.rules.find((r) => r.id === id);
+    if (rule) { rules.add(rule.id); if (rule.to) nodes.add(rule.to); }
+  } else {
+    const use = slotUse(id);
+    use.collectors.forEach((n) => nodes.add(n.id));
+    use.readers.forEach((e) => { edges.add(e); nodes.add(e.from); });
+    use.rules.forEach((r) => rules.add(r.id));
+  }
+  return {nodes, rules, edges};
+}
+
+function paint() {
+  const d = state.data;
+  if (!d || !drawn) return;
+  const focus = state.hover || state.selected;
+  const rel = focus ? relation(focus) : null;
+  const q = state.query.trim().toLowerCase();
+  const found = new Set(q ? d.nodes.filter((n) => matches(n, q)).map((n) => n.id) : []);
+
+  drawn.nodes.forEach((g, id) => {
+    g.classList.toggle("selected", state.selected === "n:" + id);
+    g.classList.toggle("dim", (!!rel && !rel.nodes.has(id)) || (!!q && !found.has(id)));
+  });
+  drawn.edges.forEach(({e, g, label}) => {
+    const hot = !!rel && rel.edges.has(e);
+    const dim = (!!rel && !hot) || (!!q && !(found.has(e.from) && found.has(e.to)));
+    g.classList.toggle("hot", hot);
+    g.classList.toggle("dim", dim);
+    g.firstChild.setAttribute("marker-end", hot ? "url(#arrow-hot)" : "url(#arrow)");
+    if (label) {
+      label.classList.toggle("hot", hot);
+      label.classList.toggle("dim", dim && !hot);
+    }
+  });
+  drawn.rules.forEach(({g, link}, id) => {
+    const on = !!rel && rel.rules.has(id), dim = (!!rel && !on) || !!q;
+    g.classList.toggle("selected", state.selected === "r:" + id);
+    g.classList.toggle("dim", dim);
+    if (link) { link.classList.toggle("hot", on); link.classList.toggle("dim", dim); }
+  });
+  $("hint").textContent = q ? `${found.size}/${d.nodes.length}` : "/";
+}
+
+function hover(key) { state.hover = key; paint(); }
+
+function select(key, options) {
+  if (key !== state.selected) state.pathTo = null;
+  state.selected = key;
+  state.page = null;
+  renderPanel();
+  paint();
+  syncTabStops();
+  history.replaceState(null, "", key && key.startsWith("n:") ? "#" + encodeURIComponent(key.slice(2)) : location.pathname);
+  if (key && options && options.reveal) reveal(key);
+}
+
+function syncTabStops() {
+  const current = state.selected && state.selected.startsWith("n:") ? state.selected.slice(2) : state.data.entry;
+  drawn.nodes.forEach((g, id) => g.setAttribute("tabindex", id === current ? "0" : "-1"));
+}
+
+// ---- side panel --------------------------------------------------------------------------
+const closeIcon = () => h("svg", {width: 14, height: 14, viewBox: "0 0 14 14", fill: "none", stroke: "currentColor",
+  "stroke-width": 1.5, "stroke-linecap": "round"}, h("path", {d: "M3 3l8 8M11 3l-8 8"}));
+
+function panelHead(title, subtitleText, mono) {
+  return h("div", {class: "panel-head"},
+    h("div", {}, h("h2", {class: mono ? "mono" : ""}, title), subtitleText ? h("p", {}, subtitleText) : null),
+    h("button", {class: "icon-btn", "aria-label": "Close details", title: "Close (Esc)", onclick: closePanel},
+      closeIcon()));
+}
+
+function closePanel() { state.page = null; select(null); }
+
+const stepLink = (id) => h("button", {class: "link", onclick: () => select("n:" + id, {reveal: true})}, id);
+const ruleLink = (id) => h("button", {class: "link", onclick: () => select("r:" + id, {reveal: true})}, id);
+const slotLink = (name) => h("button", {class: "link", onclick: () => select("s:" + name)}, name);
+const commaList = (items) => items.flatMap((item, i) => (i ? [", ", item] : [item]));
+const withPlaceholders = (text) =>
+  text.split(/(\{[^}]+\})/).map((part) => (/^\{[^}]+\}$/.test(part) ? h("span", {class: "ph"}, part) : part));
+const section = (title, ...body) => h("section", {}, h("h3", {}, title), ...body);
+
+function edgeRows(list, field) {
+  return h("ul", {class: "list" + (list.length > 1 && field === "to" ? " numbered" : "")}, list.map((e) => {
+    const extras = [e.end_reason && "ends: " + e.end_reason, e.direct_only && "direct answer only"].filter(Boolean);
+    return h("li", {}, h("div", {}, stepLink(e[field]),
+      extras.length ? h("span", {class: "note"}, "  " + extras.join(" · ")) : null,
+      h("code", {class: "cond"}, conditionOf(e))));
+  }));
+}
+
+function retryText(n) {
+  const again = `Asks again up to ${plural(n.max_retries, "time")}, then `;
+  const {action, node} = n.on_exhausted;
+  if (action === "goto") return h("p", {}, again + "goes to ", stepLink(node), ".");
+  if (action === "proceed") return h("p", {}, again + "takes the step's fallback.");
+  return h("p", {}, again + "applies the flow's error policy.");
+}
+
+function nodePanel(id) {
+  const d = state.data, n = d.nodes.find((x) => x.id === id);
+  const outs = d.edges.filter((e) => e.from === id), ins = d.edges.filter((e) => e.to === id);
+  const flags = [n.kind === "terminal" ? "ends the call" : n.kind, id === d.entry && "entry",
+                 n.waits_for_speech && "waits for speech", ...n.tags.map((t) => "#" + t)].filter(Boolean);
+  const hooks = Object.entries(n.hooks);
+  return h("div", {},
+    panelHead(n.id, flags.join(" · "), true),
+    h("div", {class: "panel-body"},
+      id !== d.entry ? pathButton(id) : null,
+      n.speech ? section("Says", h("p", {class: "says"}, withPlaceholders(n.speech))) : null,
+      n.retry_speech ? section("When it asks again", h("p", {class: "says"}, withPlaceholders(n.retry_speech))) : null,
+      n.slots.length || n.optional_slots.length
+        ? section("Collects", h("p", {}, commaList(n.slots.map(slotLink))),
+            n.optional_slots.length
+              ? h("p", {class: "note"}, "Also accepted: ", commaList(n.optional_slots.map(slotLink))) : null)
+        : null,
+      n.max_retries !== null ? section("Retries", retryText(n)) : null,
+      n.signals.length ? section("Signals the host", h("p", {class: "mono"}, n.signals.join(", "))) : null,
+      hooks.length
+        ? section("Hooks", h("dl", {class: "pairs"}, hooks.flatMap(([name, fns]) =>
+            [h("dt", {}, name), h("dd", {}, fns.join(", "))])))
+        : null,
+      outs.length ? section(outs.length > 1 ? "Goes to, first match wins" : "Goes to", edgeRows(outs, "to")) : null,
+      ins.length ? section("Reached from", edgeRows(ins, "from")) : null));
+}
+
+function rulePanel(id) {
+  const r = state.data.rules.find((x) => x.id === id);
+  return h("div", {},
+    panelHead(r.id, "Global rule" + (r.resume ? " · comes back afterwards" : ""), true),
+    h("div", {class: "panel-body"},
+      section("Fires when", h("code", {class: "cond"}, r.when || "always")),
+      section("Then", r.to ? h("p", {}, "Goes to ", stepLink(r.to)) : h("p", {}, "Stays on the current step")),
+      r.end_reason ? section("End reason", h("p", {class: "mono"}, r.end_reason)) : null,
+      r.needs.length ? section("Needs first", h("p", {class: "mono"}, r.needs.join(", "))) : null,
+      r.skips_tags.length
+        ? section("Does not fire on steps tagged", h("p", {class: "mono"}, r.skips_tags.map((t) => "#" + t).join(", ")))
+        : null));
+}
+
+function pathButton(id) {
+  const path = pathFromStart(id), on = state.pathTo === id;
+  const button = h("button", {class: "action", "aria-pressed": String(on), disabled: !path,
+    onclick: () => { state.pathTo = on ? null : id; renderPanel(true); paint(); }},
+    on ? "Hide path from start" : path ? `Show path from start (${plural(path.nodes.size - 1, "step")})` : "Not reachable from the start");
+  return h("div", {}, button);
+}
+
+function slotPanel(name) {
+  const d = state.data, slot = d.slots.find((x) => x.name === name), use = slotUse(name);
+  const sub = slot ? [slot.type, slot.detail, slot.sensitive && "sensitive"].filter(Boolean).join(" · ") : "";
+  return h("div", {},
+    panelHead(name, sub, true),
+    h("div", {class: "panel-body"},
+      section("Collected by", use.collectors.length
+        ? h("ul", {class: "list"}, use.collectors.map((n) => h("li", {}, stepLink(n.id))))
+        : h("p", {class: "note"}, "No step asks for this slot.")),
+      section("Read by conditions", use.readers.length || use.rules.length
+        ? h("ul", {class: "list"},
+            use.readers.map((e) => h("li", {}, stepLink(e.from), h("span", {class: "note"}, "  → " + e.to),
+                                     h("code", {class: "cond"}, conditionOf(e)))),
+            use.rules.map((r) => h("li", {}, ruleLink(r.id), h("span", {class: "note"}, "  global rule"),
+                                   h("code", {class: "cond"}, r.when || "always"))))
+        : h("p", {class: "note"}, "No condition reads this slot."))));
+}
+
+function overviewPanel() {
+  const d = state.data, constants = Object.entries(d.constants);
+  return h("div", {},
+    panelHead(d.name, `v${d.version} · starts at ${d.entry}`, false),
+    h("div", {class: "panel-body"},
+      section(`Slots (${d.slots.length})`, d.slots.length
+        ? h("ul", {class: "list"}, d.slots.map((x) => {
+            const use = slotUse(x.name);
+            const asked = use.collectors.length ? `asked in ${plural(use.collectors.length, "step")}` : "not asked by any step";
+            return h("li", {}, h("div", {class: "slot-row"}, slotLink(x.name),
+              h("span", {class: "note"}, x.sensitive ? "sensitive" : "")),
+              h("span", {class: "note"}, `${x.detail || x.type} · ${asked}`));
+          }))
+        : h("p", {class: "note"}, "This flow declares no slots.")),
+      constants.length
+        ? section("Constants", h("dl", {class: "kv"}, constants.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, JSON.stringify(v))])))
+        : null,
+      d.outcomes.length || d.default_outcome
+        ? section("Outcomes by end reason", h("dl", {class: "kv"},
+            d.outcomes.flatMap(([pattern, label]) => [h("dt", {}, pattern), h("dd", {}, label)]),
+            d.default_outcome ? [h("dt", {}, "otherwise"), h("dd", {}, d.default_outcome)] : []))
+        : null));
+}
+
+function findingsPanel() {
+  const list = state.data.findings, known = new Set(state.data.nodes.map((n) => n.id));
+  return h("div", {},
+    panelHead("Findings", list.length ? plural(list.length, "item") : "", false),
+    h("div", {class: "panel-body"}, list.length
+      ? h("ul", {class: "list", style: "padding-top:14px"}, list.map((f) =>
+          h("li", {}, h("div", {class: "finding"},
+            h("span", {class: "sev " + f.severity}, f.severity),
+            h("code", {class: "note"}, f.code),
+            known.has(f.location) ? stepLink(f.location) : h("code", {class: "note"}, f.location),
+            h("span", {}, f.message)))))
+      : h("p", {class: "note", style: "padding-top:16px"}, "The validator found nothing to report.")));
+}
+
+function renderPanel(keepScroll) {
+  const side = $("side"), key = state.selected, top = side.scrollTop;
+  let content = null;
+  if (key && key.startsWith("n:")) content = nodePanel(key.slice(2));
+  else if (key && key.startsWith("r:")) content = rulePanel(key.slice(2));
+  else if (key) content = slotPanel(key.slice(2));
+  else if (state.page === "findings") content = findingsPanel();
+  else if (state.page === "overview") content = overviewPanel();
+  side.replaceChildren(...(content ? [content] : []));
+  side.classList.toggle("open", !!content);
+  side.scrollTop = keepScroll ? top : 0;
+  updateStatus();
+}
+
+// ---- header and key ----------------------------------------------------------------------
+function updateStatus() {
+  const d = state.data, button = $("status");
+  const count = (sev) => d.findings.filter((f) => f.severity === sev).length;
+  const errors = count("error"), warnings = count("warning"), notes = count("note");
+  const parts = [errors && plural(errors, "error"), warnings && plural(warnings, "warning")].filter(Boolean);
+  const text = parts.length ? parts.join(", ") : notes ? `Valid, ${plural(notes, "note")}` : "Valid";
+  button.replaceChildren(h("span", {class: "dot " + (errors ? "error" : warnings ? "warning" : "")}), text);
+  button.hidden = false;
+  button.disabled = !d.findings.length;
+  button.setAttribute("aria-pressed", String(state.page === "findings"));
+  $("overview").setAttribute("aria-pressed", String(state.page === "overview"));
+  button.title = d.findings.length ? "Show the validator's findings" : "The validator found nothing to report";
+}
+
+function updateHeader() {
+  const d = state.data;
+  $("name").replaceChildren(d.name, h("span", {class: "version"}, "v" + d.version));
+  $("counts").textContent = [plural(d.nodes.length, "step"), plural(d.edges.length, "edge"),
+                             d.rules.length && plural(d.rules.length, "rule")].filter(Boolean).join(" · ");
+  document.title = `${d.name} · Orpheus graph`;
+  updateStatus();
+}
+
+function updateKey() {
+  const d = state.data, kinds = new Set(d.nodes.map((n) => n.kind));
+  const swatch = (kind) => {
+    const svg = h("svg", {viewBox: "0 0 22 14"});
+    if (kind === "say") svg.append(h("rect", {class: "shape", x: 0.5, y: 0.5, width: 21, height: 13, rx: 6}));
+    else if (kind === "decide") svg.append(h("path", {class: "shape", d: "M3,.5 H19 L21.5,3 V11 L19,13.5 H3 L.5,11 V3 Z"}));
+    else svg.append(h("rect", {class: "shape" + (kind === "terminal" ? " solid" : kind === "return" ? " dashed" : ""),
+                               x: 0.5, y: 0.5, width: 21, height: 13, rx: 2.5}));
+    if (kind === "terminal") svg.append(h("rect", {class: "inner", x: 2.5, y: 2.5, width: 17, height: 9, rx: 1.5}));
+    return svg;
+  };
+  const names = {ask: "ask", say: "say", decide: "decide", terminal: "end", return: "return"};
+  const items = Object.keys(names).filter((k) => kinds.has(k)).map((k) => h("span", {}, swatch(k), names[k]));
+  if (d.rules.length) items.push(h("span", {}, swatch("return"), "global rule"));
+  if (d.edges.some(isFallback))
+    items.push(h("span", {}, h("svg", {viewBox: "0 0 22 14"}, h("line", {x1: 0, y1: 7, x2: 22, y2: 7})), "fallback"));
+  $("key").replaceChildren(...items);
+}
+
+// ---- view: pan, zoom, fit, reveal ---------------------------------------------------------
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function applyView() {
+  const v = state.view;
+  $("viewport").setAttribute("transform", `translate(${v.x},${v.y}) scale(${v.k})`);
+  $("svg").classList.toggle("labels-off", v.k < LABEL_MIN_ZOOM);
+}
+
+function fit() {
+  const box = $("viewport").getBBox(), s = $("svg").getBoundingClientRect();
+  if (!box.width || !s.width) return;
+  const k = Math.min(1, (s.width - 96) / box.width, (s.height - 96) / box.height);
+  state.view = {k, x: (s.width - box.width * k) / 2 - box.x * k, y: (s.height - box.height * k) / 2 - box.y * k};
+  applyView();
+}
+
+// A long flow does not fit at a readable size. Open it readable, at the entry step; Fit shows it all.
+function initialView() {
+  fit();
+  if (state.view.k >= LABEL_MIN_ZOOM) return;
+  const s = $("svg").getBoundingClientRect(), at = state.layout.pos[state.data.entry];
+  const k = LABEL_MIN_ZOOM;
+  state.view = {k, x: 96 - (at.x - 36) * k, y: s.height / 2 - (at.y + NODE.h / 2) * k};
+  applyView();
+}
+
+function animateTo(target) {
+  if (reducedMotion.matches) { state.view = target; applyView(); return; }
+  const from = {...state.view}, start = performance.now(), ms = 220;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / ms), e = 1 - Math.pow(1 - t, 4);
+    state.view = {x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e, k: target.k};
+    applyView();
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function reveal(key) {                       // pan the least amount that brings the item into view
+  const s = $("svg").getBoundingClientRect(), v = state.view, margin = 56, lay = state.layout;
+  const isNode = key.startsWith("n:"), at = (isNode ? lay.pos : lay.rulePos)[key.slice(2)];
+  if (!at) return;
+  const size = isNode ? NODE : RULE;
+  const left = at.x * v.k + v.x, right = (at.x + size.w) * v.k + v.x;
+  const top = at.y * v.k + v.y, bottom = (at.y + size.h) * v.k + v.y;
+  let dx = 0, dy = 0;
+  if (left < margin) dx = margin - left; else if (right > s.width - margin) dx = s.width - margin - right;
+  if (top < margin) dy = margin - top; else if (bottom > s.height - margin) dy = s.height - margin - bottom;
+  if (dx || dy) animateTo({x: v.x + dx, y: v.y + dy, k: v.k});
+}
+
+function zoomAt(factor, cx, cy) {
+  const v = state.view, k = Math.min(3, Math.max(0.15, v.k * factor));
+  state.view = {k, x: cx - (cx - v.x) * (k / v.k), y: cy - (cy - v.y) * (k / v.k)};
+  applyView();
+}
+
+const svg = $("svg");
+let drag = null;
+svg.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".node, .rule") || e.button !== 0) return;
+  drag = {x: e.clientX - state.view.x, y: e.clientY - state.view.y, moved: false};
+  svg.setPointerCapture(e.pointerId);
+  svg.classList.add("panning");
+});
+svg.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  drag.moved = true;
+  state.view.x = e.clientX - drag.x;
+  state.view.y = e.clientY - drag.y;
+  applyView();
+});
+svg.addEventListener("pointerup", () => {
+  svg.classList.remove("panning");
+  if (drag && !drag.moved && (state.selected || state.page)) closePanel();
+  drag = null;
+});
+svg.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+}, {passive: false});
+
+// ---- keyboard ----------------------------------------------------------------------------
+function neighbour(direction) {
+  const lay = state.layout, current = state.selected && state.selected.startsWith("n:") ? state.selected.slice(2) : null;
+  if (!current) return state.data.entry;
+  const here = lay.pos[current];
+  if (direction === "ArrowRight") { const e = lay.edges.find((x) => x.from === current && x.to !== current); return e && e.to; }
+  if (direction === "ArrowLeft") { const e = lay.edges.find((x) => x.to === current && x.from !== current); return e && e.from; }
+  return lay.columns[here.layer][here.row + (direction === "ArrowDown" ? 1 : -1)];
+}
+
+window.addEventListener("keydown", (e) => {
+  if (!state.data || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches && e.target.matches("input")) {
+    if (e.key === "Escape") { e.target.value = ""; state.query = ""; paint(); e.target.blur(); }
+    if (e.key === "Enter") {
+      const q = state.query.trim().toLowerCase(), hit = state.data.nodes.find((n) => matches(n, q));
+      if (hit) { select("n:" + hit.id, {reveal: true}); e.target.blur(); }
+    }
+    return;
+  }
+  const s = svg.getBoundingClientRect();
+  if (e.key === "Escape") { if (state.selected || state.page) closePanel(); }
+  else if (e.key === "/") { e.preventDefault(); $("search").focus(); }
+  else if (e.key === "f" || e.key === "F") fit();
+  else if (e.key === "+" || e.key === "=") zoomAt(1.2, s.width / 2, s.height / 2);
+  else if (e.key === "-") zoomAt(1 / 1.2, s.width / 2, s.height / 2);
+  else if (e.key.startsWith("Arrow") && drawn) {
+    const next = neighbour(e.key);
+    if (!next) return;
+    e.preventDefault();
+    select("n:" + next, {reveal: true});
+    drawn.nodes.get(next).focus({preventScroll: true});
+  }
+});
+
+$("search").addEventListener("input", (e) => { state.query = e.target.value; paint(); });
+$("fit").addEventListener("click", fit);
+function togglePage(name) {
+  const open = state.page !== name;
+  select(null);
+  state.page = open ? name : null;
+  renderPanel();
+}
+$("status").addEventListener("click", () => togglePage("findings"));
+$("overview").addEventListener("click", () => togglePage("overview"));
+
+// ---- loading and live reload -------------------------------------------------------------
+function notice(message) {
+  const box = $("notice");
+  box.textContent = message || "";
+  box.classList.toggle("open", !!message);
+}
+
+function showEmpty(title, body, detail) {
+  const box = $("empty");
+  box.replaceChildren(h("div", {}, h("h2", {}, title), body ? h("p", {}, body) : null,
+    detail ? h("pre", {}, detail) : null));
+  box.classList.add("open");
+}
+
+function load(text, first) {
+  state.raw = text;
+  state.data = JSON.parse(text);
+  const d = state.data;
+  $("empty").classList.remove("open");
+  updateHeader();
+  if (!d.nodes.length) {
+    $("viewport").replaceChildren();
+    $("key").replaceChildren();
+    drawn = null;
+    showEmpty("This flow has no steps yet", "Add a step and this page updates by itself.");
+    return;
+  }
+  draw();
+  updateKey();
+  if (first) {
+    initialView();
+    const wanted = decodeURIComponent(location.hash.slice(1));
+    if (wanted && d.nodes.some((n) => n.id === wanted)) select("n:" + wanted, {reveal: true});
+    else syncTabStops();
+    return;
+  }
+  const key = state.selected, id = key && key.slice(2);
+  const exists = {n: () => d.nodes.some((n) => n.id === id), r: () => d.rules.some((r) => r.id === id),
+                  s: () => d.slots.some((x) => x.name === id)};
+  if (!key || exists[key[0]]()) { renderPanel(true); paint(); } else select(null);
+  syncTabStops();
+}
+
+async function refresh(first) {
+  if (document.hidden && !first) return;
+  try {
+    const res = await fetch("/graph.json", {cache: "no-store"}), text = await res.text();
+    if (!res.ok) {
+      const message = (JSON.parse(text).error || "The flow could not be loaded.").trim();
+      if (state.data) notice("Showing the last good version. " + message);
+      else showEmpty("The flow could not be loaded", "Fix the file; this page reloads by itself.", message);
+      return;
+    }
+    notice("");
+    if (text !== state.raw) load(text, !state.data);
+  } catch (err) {
+    notice("Lost contact with the viewer. Start `orpheus ui` again, then reload this page.");
+  }
+}
+
+refresh(true);
+setInterval(() => refresh(false), 2000);
+</script>
+</body>
+</html>
